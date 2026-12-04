@@ -12,12 +12,7 @@ jobs:
           echo 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }; dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }; rootProject.name = "AIMechanic"; include ":app"' > settings.gradle
           echo 'plugins { id "com.android.application" version "8.2.2" apply false; id "org.jetbrains.kotlin.android" version "1.9.22" apply false }' > build.gradle
           printf 'plugins { id "com.android.application"; id "org.jetbrains.kotlin.android" }\nandroid { namespace "com.ai.mechanic"; compileSdk 34; defaultConfig { applicationId "com.ai.mechanic"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" } }\n' > app/build.gradle
-          python3 -c '
-          a = "android:"
-          ns = "xmlns:android=\x27http://android.com"
-          m = f"<manifest {ns}><uses-permission {a}name=\x27android.permission.INTERNET\x27/><application {a}label=\x27AIMechanic\x27 {a}theme=\x27@android:style/Theme.Material.Light\x27><activity {a}name=\x27.MainActivity\x27 {a}exported=\x27true\x27><intent-filter><action {a}name=\x27android.intent.action.MAIN\x27/><category {a}name=\x27android.intent.category.LAUNCHER\x27/></intent-filter></activity></application></manifest>"
-          open("app/src/main/AndroidManifest.xml", "w").write(m)
-          '
+          echo "PG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+PHVzZXMtcGVybWlzc2lvbiBhbmRyb2lkOm5hbWU9ImFuZHJvaWQucGVybWlzc2lvbi5JTlRFUk5FVCIvPjxhcHBsaWNhdGlvbiBhbmRyb2lkOmxhYmVsPSJBSU1lY2hhbmljIiBhbmRyb2lkOnRoZW1lPSJAYW5kcm9pZDpzdHlsZS9UaGVtZS5NYXRlcmlhbC5MaWdodCI+PGFjdGl2aXR5IGFuZHJvaWQ6bmFtZT0iLk1haW5BY3Rpdml0eSIgYW5kcm9pZDpleHBvcnRlZD0idHJ1ZSI+PGludGVudC1maWx0ZXI+PGFjdGlvbiBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaW50ZW50LmFjdGlvbi5NQUlOIi8+PGNhdGVnb3J5IGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5pbnRlbnQuY2F0ZWdvcnkuTEFVTkNIRVIiLz48L2ludGVudC1maWx0ZXI+PC9hY3Rpdml0eT48L2FwcGxpY2F0aW9uPjwvbWFuaWZlc3Q+" | base64 -d > app/src/main/AndroidManifest.xml
           cat << 'EOF' > app/src/main/java/com/ai/mechanic/MainActivity.kt
           package com.ai.mechanic
           import android.app.Activity
