@@ -67,7 +67,7 @@ jobs:
           EOF
       - uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '8.4'
+          gradle-version: '8.10.2'
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
