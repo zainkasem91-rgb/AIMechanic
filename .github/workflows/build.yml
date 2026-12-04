@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate Project
         run: |
-          rm -rf app settings.gradle build.gradle
+          echo 'pluginManagement { repositories { google(); maven { url "https://googleapis.com" }; gradlePluginPortal() } }; dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); maven { url "https://googleapis.com" } } }; rootProject.name = "AIMechanic"; include ":app"' > settings.gradle
           mkdir -p app/src/main/java/com/ai/mechanic app/src/main/res/layout
           echo "android.useAndroidX=true" > gradle.properties
           echo 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }; dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }; rootProject.name = "AIMechanic"; include ":app"' > settings.gradle
