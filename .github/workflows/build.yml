@@ -9,35 +9,41 @@ jobs:
         run: |
           rm -rf app settings.gradle build.gradle
           mkdir -p app/src/main/java/com/ai/mechanic app/src/main/res/layout
-          echo "android.useAndroidX=true" > gradle.properties
-          echo 'pluginManagement { repositories { google(); maven { url "https://googleapis.com" }; gradlePluginPortal() } }; dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); maven { url "https://googleapis.com" } } }; rootProject.name = "AIMechanic"; include ":app"' > settings.gradle
+          echo 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }; dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }; rootProject.name = "AIMechanic"; include ":app"' > settings.gradle
           echo 'plugins { id "com.android.application" version "8.2.2" apply false; id "org.jetbrains.kotlin.android" version "1.9.22" apply false }' > build.gradle
-          printf 'plugins { id "com.android.application"; id "org.jetbrains.kotlin.android" }\nandroid { namespace "com.ai.mechanic"; compileSdk 34; defaultConfig { applicationId "com.ai.mechanic"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" } }\ndependencies { implementation "androidx.appcompat:appcompat:1.6.1"; implementation "androidx.activity:activity-ktx:1.8.2" }\n' > app/build.gradle
+          printf 'plugins { id "com.android.application"; id "org.jetbrains.kotlin.android" }\nandroid { namespace "com.ai.mechanic"; compileSdk 34; defaultConfig { applicationId "com.ai.mechanic"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" } }\n' > app/build.gradle
           python3 -c '
           a = "android:"
           ns = "xmlns:android=\x27http://android.com"
-          m = f"<manifest {ns}><uses-permission {a}name=\x27android.permission.INTERNET\x27/><application {a}label=\x27AIMechanic\x27 {a}theme=\x27@style/Theme.AppCompat.Light.DarkActionBar\x27><activity {a}name=\x27.MainActivity\x27 {a}exported=\x27true\x27><intent-filter><action {a}name=\x27android.intent.action.MAIN\x27/><category {a}name=\x27android.intent.category.LAUNCHER\x27/></intent-filter></activity></application></manifest>"
+          m = f"<manifest {ns}><uses-permission {a}name=\x27android.permission.INTERNET\x27/><application {a}label=\x27AIMechanic\x27 {a}theme=\x27@android:style/Theme.Material.Light\x27><activity {a}name=\x27.MainActivity\x27 {a}exported=\x27true\x27><intent-filter><action {a}name=\x27android.intent.action.MAIN\x27/><category {a}name=\x27android.intent.category.LAUNCHER\x27/></intent-filter></activity></application></manifest>"
           open("app/src/main/AndroidManifest.xml", "w").write(m)
           l = f"<LinearLayout {ns} {a}layout_width=\x27match_parent\x27 {a}layout_height=\x27match_parent\x27 {a}orientation=\x27vertical\x27 {a}layoutDirection=\x27rtl\x27><ScrollView {a}id=\x27@+id/sv\x27 {a}layout_width=\x27match_parent\x27 {a}layout_height=\x270dp\x27 {a}layout_weight=\x271\x27 {a}padding=\x2712dp\x27><TextView {a}id=\x27@+id/tv\x27 {a}layout_width=\x27match_parent\x27 {a}layout_height=\x27wrap_content\x27 {a}text=\x27Welcome\x27 {a}textSize=\x2716sp\x27/></ScrollView><LinearLayout {a}layout_width=\x27match_parent\x27 {a}layout_height=\x27wrap_content\x27 {a}orientation=\x27horizontal\x27 {a}padding=\x278dp\x27><Button {a}id=\x27@+id/btnImg\x27 {a}layout_width=\x2750dp\x27 {a}layout_height=\x27wrap_content\x27 {a}text=\x27📷\x27/><EditText {a}id=\x27@+id/et\x27 {a}layout_width=\x270dp\x27 {a}layout_height=\x27wrap_content\x27 {a}layout_weight=\x271\x27/><Button {a}id=\x27@+id/btnSend\x27 {a}layout_width=\x27wrap_content\x27 {a}layout_height=\x27wrap_content\x27 {a}text=\x27Send\x27/></LinearLayout></LinearLayout>"
           open("app/src/main/res/layout/activity_main.xml", "w").write(l)
           '
           cat << 'EOF' > app/src/main/java/com/ai/mechanic/MainActivity.kt
           package com.ai.mechanic
+          import android.app.Activity
+          import android.content.Intent
           import android.net.Uri
           import android.os.Bundle
           import android.util.Base64
           import android.view.View
           import android.widget.*
-          import androidx.activity.result.contract.ActivityResultContracts
-          import androidx.appcompat.app.AppCompatActivity
           import org.json.*
           import java.net.*
           import kotlin.concurrent.thread
-          class MainActivity : AppCompatActivity() {
+          class MainActivity : Activity() {
               private val apiKey = "AQ.Ab8RN6IZ8Y7EF6qL8iskmelPnoOVMHnpOa317t3NIXKgK-Bw1A"
               private var fileUri: Uri? = null
               private var mime = "image/jpeg"
-              private val pick = registerForActivityResult(ActivityResultContracts.GetContent()) { u -> if (u != null) { fileUri = u; mime = contentResolver.getType(u) ?: "image/jpeg"; Toast.makeText(this, "تم إرفاق الملف", Toast.LENGTH_SHORT).show() } }
+              override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+                  super.onActivityResult(req, res, data)
+                  if (req == 1 && res == RESULT_OK && data?.data != null) {
+                      fileUri = data.data
+                      mime = contentResolver.getType(fileUri!!) ?: "image/jpeg"
+                      Toast.makeText(this, "تم إرفاق الملف", Toast.LENGTH_SHORT).show()
+                  }
+              }
               override fun onCreate(s: Bundle?) {
                   super.onCreate(s)
                   setContentView(R.layout.activity_main)
@@ -45,7 +51,10 @@ jobs:
                   val et = findViewById<EditText>(R.id.et)
                   val sv = findViewById<ScrollView>(R.id.sv)
                   tv.text = "أهلاً بك في الميكانيكي الذكي 🚗\nاشرح عطل سيارتك أو أرفق صورة/فيديو:\n"
-                  findViewById<Button>(R.id.btnImg).setOnClickListener { pick.launch("*/*") }
+                  findViewById<Button>(R.id.btnImg).setOnClickListener {
+                      val i = Intent(Intent.ACTION_GET_CONTENT).setType("*/*")
+                      startActivityForResult(i, 1)
+                  }
                   findViewById<Button>(R.id.btnSend).setOnClickListener {
                       val q = et.text.toString().trim()
                       if (q.isEmpty() && fileUri == null) return@setOnClickListener
