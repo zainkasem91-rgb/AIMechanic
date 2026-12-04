@@ -8,7 +8,7 @@ jobs:
       - name: Generate Project
         run: |
           rm -rf app settings.gradle build.gradle
-          mkdir -p app/src/main/java/com/ai/mechanic app/src/main/res/layout
+          mkdir -p app/src/main/java/com/ai/mechanic
           echo 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }; dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }; rootProject.name = "AIMechanic"; include ":app"' > settings.gradle
           echo 'plugins { id "com.android.application" version "8.2.2" apply false; id "org.jetbrains.kotlin.android" version "1.9.22" apply false }' > build.gradle
           printf 'plugins { id "com.android.application"; id "org.jetbrains.kotlin.android" }\nandroid { namespace "com.ai.mechanic"; compileSdk 34; defaultConfig { applicationId "com.ai.mechanic"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" } }\n' > app/build.gradle
@@ -17,8 +17,6 @@ jobs:
           ns = "xmlns:android=\x27http://android.com"
           m = f"<manifest {ns}><uses-permission {a}name=\x27android.permission.INTERNET\x27/><application {a}label=\x27AIMechanic\x27 {a}theme=\x27@android:style/Theme.Material.Light\x27><activity {a}name=\x27.MainActivity\x27 {a}exported=\x27true\x27><intent-filter><action {a}name=\x27android.intent.action.MAIN\x27/><category {a}name=\x27android.intent.category.LAUNCHER\x27/></intent-filter></activity></application></manifest>"
           open("app/src/main/AndroidManifest.xml", "w").write(m)
-          l = f"<LinearLayout {ns} {a}layout_width=\x27match_parent\x27 {a}layout_height=\x27match_parent\x27 {a}orientation=\x27vertical\x27 {a}layoutDirection=\x27rtl\x27><ScrollView {a}id=\x27@+id/sv\x27 {a}layout_width=\x27match_parent\x27 {a}layout_height=\x270dp\x27 {a}layout_weight=\x271\x27 {a}padding=\x2712dp\x27><TextView {a}id=\x27@+id/tv\x27 {a}layout_width=\x27match_parent\x27 {a}layout_height=\x27wrap_content\x27 {a}text=\x27Welcome\x27 {a}textSize=\x2716sp\x27/></ScrollView><LinearLayout {a}layout_width=\x27match_parent\x27 {a}layout_height=\x27wrap_content\x27 {a}orientation=\x27horizontal\x27 {a}padding=\x278dp\x27><Button {a}id=\x27@+id/btnImg\x27 {a}layout_width=\x2750dp\x27 {a}layout_height=\x27wrap_content\x27 {a}text=\x27📷\x27/><EditText {a}id=\x27@+id/et\x27 {a}layout_width=\x270dp\x27 {a}layout_height=\x27wrap_content\x27 {a}layout_weight=\x271\x27/><Button {a}id=\x27@+id/btnSend\x27 {a}layout_width=\x27wrap_content\x27 {a}layout_height=\x27wrap_content\x27 {a}text=\x27Send\x27/></LinearLayout></LinearLayout>"
-          open("app/src/main/res/layout/activity_main.xml", "w").write(l)
           '
           cat << 'EOF' > app/src/main/java/com/ai/mechanic/MainActivity.kt
           package com.ai.mechanic
@@ -46,16 +44,19 @@ jobs:
               }
               override fun onCreate(s: Bundle?) {
                   super.onCreate(s)
-                  setContentView(R.layout.activity_main)
-                  val tv = findViewById<TextView>(R.id.tv)
-                  val et = findViewById<EditText>(R.id.et)
-                  val sv = findViewById<ScrollView>(R.id.sv)
-                  tv.text = "أهلاً بك في الميكانيكي الذكي 🚗\nاشرح عطل سيارتك أو أرفق صورة/فيديو:\n"
-                  findViewById<Button>(R.id.btnImg).setOnClickListener {
-                      val i = Intent(Intent.ACTION_GET_CONTENT).setType("*/*")
-                      startActivityForResult(i, 1)
-                  }
-                  findViewById<Button>(R.id.btnSend).setOnClickListener {
+                  val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+                  val sv = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f); setPadding(30, 30, 30, 30) }
+                  val tv = TextView(this).apply { textSize = 16f; text = "أهلاً بك في الميكانيكي الذكي 🚗\nاشرح عطل سيارتك أو أرفق صورة/فيديو:\n" }
+                  sv.addView(tv)
+                  val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(15, 15, 15, 15) }
+                  val btnImg = Button(this).apply { text = "📷" }
+                  val et = EditText(this).apply { hint = "اكتب العطل هنا..."; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+                  val btnSend = Button(this).apply { text = "إرسال" }
+                  bar.addView(btnImg); bar.addView(et); bar.addView(btnSend)
+                  root.addView(sv); root.addView(bar)
+                  setContentView(root)
+                  btnImg.setOnClickListener { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("*/*"), 1) }
+                  btnSend.setOnClickListener {
                       val q = et.text.toString().trim()
                       if (q.isEmpty() && fileUri == null) return@setOnClickListener
                       tv.append("\n👤 أنت: $q\n⏳ جاري التشخيص...\n")
