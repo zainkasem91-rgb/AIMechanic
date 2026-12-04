@@ -14,11 +14,156 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.4'
-      - name: Build APK
-        run: gradle assembleDebug
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: AIMechanic-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Create Clean Android Files
+        run: |
+          mkdir -p app/src/main/java/com/ai/mechanic app/src/main/res/layout
           
+          echo "android.useAndroidX=true" > gradle.properties
+          
+          cat << 'EOF' > settings.gradle
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "AIMechanic"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins { id 'com.android.application' version '8.2.2' apply false; id 'org.jetbrains.kotlin.android' version '1.9.22' apply false }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android {
+              namespace 'com.ai.mechanic'
+              compileSdk 34
+              defaultConfig { applicationId "com.ai.mechanic"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+              kotlinOptions { jvmTarget = '17' }
+          }
+          dependencies { implementation 'androidx.appcompat:appcompat:1.6.1'; implementation 'androidx.activity:activity-ktx:1.8.2' }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://android.com">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <application android:allowBackup="true" android:label="AIMechanic" android:theme="@style/Theme.AppCompat.Light.DarkActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://android.com"
+              android:layout_width="match_parent" android:layout_height="match_parent"
+              android:orientation="vertical" android:background="#F4F6F9" android:layoutDirection="rtl">
+              <ScrollView android:id="@+id/scrollView" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:padding="12dp">
+                  <TextView android:id="@+id/chatHistory" android:layout_width="match_parent" android:layout_height="wrap_content"
+                      android:text="أهلاً بك في الميكانيكي الذكي 🚗\nاشرح عطل سيارتك أو أرفق صورة/فيديو وسأشخصه لك فوراً.\n\n"
+                      android:textSize="16sp" android:textColor="#1E293B" />
+              </ScrollView>
+              <TextView android:id="@+id/fileStatus" android:layout_width="match_parent" android:layout_height="wrap_content"
+                  android:background="#DBEAFE" android:padding="8dp" android:textColor="#1E3A8A" android:visibility="gone" />
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:padding="8dp" android:background="#FFFFFF">
+                  <Button android:id="@+id/btnAttach" android:layout_width="50dp" android:layout_height="wrap_content" android:text="📷" />
+                  <EditText android:id="@+id/etMessage" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="اشرح عطل السيارة هنا..." />
+                  <Button android:id="@+id/btnSend" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="إرسال" />
+              </LinearLayout>
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/ai/mechanic/MainActivity.kt
+          package com.ai.mechanic
+          import android.Manifest
+          import android.content.pm.PackageManager
+          import android.location.LocationManager
+          import android.net.Uri
+          import android.os.Bundle
+          import android.util.Base64
+          import android.view.View
+          import android.widget.*
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.app.ActivityCompat
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.net.URLEncoder
+          import kotlin.concurrent.thread
+
+          class MainActivity : AppCompatActivity() {
+              private val apiKey = "AQ.Ab8RN6IZ8Y7EF6qL8iskmelPnoOVMHnpOa317t3NIXKgK-Bw1A"
+              private var selectedFileUri: Uri? = null
+              private var selectedMimeType: String = "image/jpeg"
+              private lateinit var chatHistory: TextView
+              private lateinit var etMessage: EditText
+              private lateinit var fileStatus: TextView
+              private lateinit var scrollView: ScrollView
+
+              private val pickMedia = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+                  if (uri != null) {
+                      selectedFileUri = uri
+                      selectedMimeType = contentResolver.getType(uri) ?: "image/jpeg"
+                      fileStatus.text = "📎 تم إرفاق ملف بنجاح"
+                      fileStatus.visibility = View.VISIBLE
+                  }
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+                  chatHistory = findViewById(R.id.chatHistory)
+                  etMessage = findViewById(R.id.etMessage)
+                  fileStatus = findViewById(R.id.fileStatus)
+                  scrollView = findViewById(R.id.scrollView)
+                  ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 1)
+                  findViewById<Button>(R.id.btnAttach).setOnClickListener { pickMedia.launch("*/*") }
+                  findViewById<Button>(R.id.btnSend).setOnClickListener {
+                      val text = etMessage.text.toString().trim()
+                      if (text.isEmpty() && selectedFileUri == null) return@setOnClickListener
+                      appendChat("👤 أنت:\n$text\n\n⏳ جاري التشخيص...\n\n")
+                      etMessage.setText("")
+                      val currentUri = selectedFileUri
+                      selectedFileUri = null
+                      fileStatus.visibility = View.GONE
+                      sendToGemini(text, currentUri)
+                  }
+              }
+
+              private fun appendChat(msg: String) {
+                  runOnUiThread { chatHistory.append(msg); scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) } }
+              }
+
+              private fun sendToGemini(userText: String, fileUri: Uri?) {
+                  thread {
+                      try {
+                          val parts = JSONArray()
+                          parts.put(JSONObject().put("text", "أنت ميكانيكي سيارات خبير. شخص العطل بدقة باللغة العربية، واسأل أسئلة توضيحية إذا لزم الأمر، وقدم حلولاً مؤقتة للوصول لأقرب ميكانيكي بأمان.\nوصف المستخدم: $userText"))
+                          if (fileUri != null) {
+                              val bytes = contentResolver.openInputStream(fileUri)?.readBytes()
+                              if (bytes != null) {
+                                  val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                                  parts.put(JSONObject().put("inline_data", JSONObject().put("mime_type", selectedMimeType).put("data", b64)))
+                              }
+                          }
+                          val payload = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+                          val url = URL("https://googleapis.com")
+                          val conn = url.openConnection() as HttpURLConnection
+                          conn.requestMethod = "POST"
+                          conn.setRequestProperty("Content-Type", "application/json")
+                          conn.doOutput = true
+                          conn.outputStream.write(payload.toString().toByteArray())
+                          val responseText = if (conn.responseCode == 200) conn.inputStream.bufferedReader().readText() else conn.errorStream.bufferedReader().readText()
+                          val jsonRes = JSONObject(responseText)
+                          if (jsonRes.has("candidates")) {
+                              val reply = jsonRes.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
